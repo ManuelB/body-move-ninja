@@ -1,0 +1,135 @@
+# Body Move Ninja
+
+A 3D browser game inspired by Fruit Ninja. You hold a sword: your **webcam** sees where your hand is, your **phone** knows how it is turned. Together they give the pose of the blade. Cut the fruit, avoid the bombs, dodge the shuriken.
+
+![A round of Body Move Ninja](docs/screenshot.jpg)
+
+## Play
+
+**[Open the game](https://manuelb.github.io/body-move-ninja/)** on a computer with a webcam. You also need a phone in the same Wi-Fi.
+
+1. Turn on the camera and pick your sword hand.
+2. Scan the code on the screen with the phone and tap **Draw the sword**.
+3. The phone answers with a code of its own. Hold it up to the camera, about 30 cm away.
+4. Point the top edge of the phone at the screen and hold **Calibrate**.
+5. Put on headphones, click **Enter the dojo**, step back about two metres and slice a fruit to start.
+
+Hold the phone firmly or use a wrist strap, and make sure nobody stands within arm's reach.
+
+You can also play with only one of the sensors, or with none:
+
+| Available | The sword does this |
+| --- | --- |
+| Camera and phone | Position from the hand, rotation from the phone |
+| Phone only, when you leave the camera image | Swings around a fixed shoulder |
+| Camera only | Continues the line of the forearm |
+| Neither | The tip follows the mouse |
+
+Keys: `A` `D` `S` lean and duck, `P` pause, `R` recenter, `M` mute, `F` full screen.
+
+## Game mechanics
+
+**Modes.** Arcade lasts 120 seconds and ends with the giant pomegranate. Survival gives you three lives; missed fruit, bombs and shuriken each cost one.
+
+**Phases.** They come in random order, and each one appears before any repeats.
+
+| Phase | What happens |
+| --- | --- |
+| Power Phase | Triple points |
+| Slow Phase | Fruit and sound slow down to 38%, your sword does not |
+| Fruit Frenzy | Fruit pours in from both sides, no bombs |
+| Shuriken Storm | Shuriken fly at your head: lean away, duck, or parry them |
+| Blackout | The lights go out. Double points, and you have to listen where the fruit is |
+| Dragon Blade | The sword is 50% longer |
+| Giant Pomegranate | Takes 14 cuts before it bursts |
+
+**Always on.**
+
+- **Combo:** three or more fruits in quick succession give a bonus.
+- **Critical cut:** a fast hit with the top third of the blade counts double. A real katana cuts best there, too.
+- **Arrow fruit:** cut along the arrow for triple points.
+- **Pickups:** a golden apple starts a Power Phase, a frozen lime a Slow Phase.
+- **Bombs:** do not touch. You can hear the fuse.
+
+## 3D sound
+
+Every flying object has its own voice, placed in space with the browser's HRTF panner. On headphones you hear whether something comes from the left, the right, above or behind you. Some fruit starts behind your back, so you hear it before you see it. Large fruit hums low and small fruit whistles. All sounds are generated in code.
+
+## How the tracking works
+
+```mermaid
+flowchart LR
+  cam[Webcam] -->|frames| worker[Pose model<br/>in a Web Worker]
+  worker -->|hand, forearm, head| fusion[SwordFusion]
+  phone[Phone gyroscope] -->|quaternion, 60 Hz<br/>WebRTC in the local network| fusion
+  fusion -->|hilt and rotation| sword[Sword]
+  fusion -->|head offset| view[Camera, 3D sound, dodging]
+```
+
+- **Position** is measured relative to your shoulders and in shoulder widths, so it does not matter where you stand. The pose arrives late, so the hand is extrapolated by the age of the camera image.
+- **Rotation** comes from the phone and is precise and fast.
+- **Drift:** phone gyroscopes slowly lose their heading. If the blade points further away from the forearm than a wrist can bend, it is pulled back gently.
+- **Speed:** the pose model runs on the GPU or the CPU. The game measures both when the camera starts and keeps the faster one.
+
+The decisions behind this are in [docs/adr](docs/adr/README.md).
+
+### Connecting the phone
+
+The phone talks to the game directly over WebRTC, without a server in between. To find each other, both need a short description of the other side. It travels in two QR codes: the phone scans the offer from the screen, and the webcam reads the answer from the phone. No STUN or TURN server is involved, so this works within one local network only.
+
+If the connection drops, the game pauses and shows a new code.
+
+## Privacy
+
+- The video never leaves your computer. The pose model runs in the browser.
+- The phone sends its orientation straight to your computer, encrypted. Nobody else can join, because the QR codes contain the fingerprints of both devices.
+- The MediaPipe library normally sends usage metrics to Google. The game blocks that, in `src/tracking/poseWorker.ts` and with a Content Security Policy.
+- GitHub hosts the page and sees the IP address of everyone who opens it, as with any website. To avoid that, run the game yourself.
+
+## Run it yourself
+
+You need Node.js 20.19 or newer.
+
+```sh
+git clone https://github.com/ManuelB/body-move-ninja.git
+cd body-move-ninja
+npm install
+npm run build
+npm start        # http://localhost:4280
+```
+
+Phones share motion data with HTTPS pages only, so your computer also serves the phone page at `https://<its LAN address>:4281` with a certificate it makes itself. The phone warns about it once: choose Advanced, then continue. To use your own certificate, set `BMN_CERT` and `BMN_KEY` to its files.
+
+You can host the contents of `dist` on any static web server with HTTPS.
+
+## Development
+
+```sh
+npm run dev      # http://localhost:5173, phone on https://<LAN address>:5174
+npm test         # slicing, tracking, game rules, QR signaling
+npm run assets   # rebuild public/models from Poly Haven
+```
+
+In development mode the keys `1` to `7` start a phase immediately.
+
+| Folder | Contents |
+| --- | --- |
+| `src/tracking` | Camera, phone link, sensor fusion |
+| `src/game` | Rules, phases, scoring, throws, blade hit test |
+| `src/engine` | Stage, models, mesh slicing, effects, physics |
+| `src/audio` | 3D sound and music |
+| `src/controller` | The page on the phone |
+| `server` | Vite plugins: HTTPS for the phone during local use, security headers |
+
+Every push to `main` is tested and published to GitHub Pages.
+
+## Troubleshooting
+
+- **The camera does not read the code on the phone.** Turn up the brightness of the phone, avoid reflections, and move it slowly between 20 and 40 cm from the camera.
+- **The phone answered but cannot be reached.** Both devices must be in the same Wi-Fi, without a VPN. Guest networks often keep devices apart; a hotspot opened by the phone helps.
+- **The phone cannot open the page** when you run the game yourself. A firewall has to allow port 4281, or 5174 in development. If the computer has several addresses, the setup screen offers to switch.
+- **The sword points in the wrong direction.** Point the phone at the screen and hold **Recenter**.
+- **The sword jumps.** The camera needs light and must see both shoulders and the sword hand.
+- **It stutters.** Quality drops automatically. If that is not enough, make the window smaller.
+
+Models and libraries are listed in [CREDITS.md](CREDITS.md).

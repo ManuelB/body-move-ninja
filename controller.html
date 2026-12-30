@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1024" />
+    <title>Sword | Body Move Ninja</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/controller/controller.ts"></script>
+  </head>
+  <body data-step="start" data-link="waiting">
+    <p id="link" role="status">Not connected</p>
+
+    <section data-for="start">
+      <h1>This phone is your sword</h1>
+      <p>Hold it firmly, or better, use a wrist strap. The top edge is the tip of the blade.</p>
+      <button id="enable" type="button">Draw the sword</button>
+    </section>
+
+    <section data-for="answer">
+      <canvas id="answer" width="640" height="640" aria-label="Reply code for the game"></canvas>
+      <h1>Show this to the game</h1>
+      <p>Hold the phone about 30 cm in front of the camera the game uses, screen facing it. Turn the brightness up if it takes long.</p>
+    </section>
+
+    <section data-for="calibrate">
+      <h1>Point the top edge at the screen</h1>
+      <p>Then hold the button until the phone confirms.</p>
+      <button id="calibrate" class="round" type="button">Hold to calibrate</button>
+    </section>
+
+    <section data-for="play" class="grip">
+      <button id="recenter" class="round" type="button">Hold to recenter</button>
+      <div class="row">
+        <button id="hand" type="button"><span id="hand-name"></span><small>hold to switch</small></button>
+        <button id="pause" type="button"><span>Pause</span><small>hold</small></button>
+      </div>
+    </section>
+
+    <section data-for="error">
+      <h1>That did not work</h1>
+      <p id="error-text"></p>
+    </section>
+  </body>
+</html>

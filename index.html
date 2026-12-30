@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Slice fruit in 3D with a sword steered by your body and your phone." />
+    <title>Body Move Ninja</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body data-state="setup">
+    <canvas id="stage" aria-label="Game view"></canvas>
+    <div id="flash" aria-hidden="true"></div>
+    <div id="labels"></div>
+    <div id="popups" aria-hidden="true"></div>
+
+    <div id="hud">
+      <div class="score-block">
+        <output id="score">0</output>
+        <span id="multiplier"></span>
+      </div>
+      <div id="phases"></div>
+      <div class="status-block">
+        <div id="time" hidden>2:00</div>
+        <div id="lives" role="img" hidden></div>
+      </div>
+    </div>
+    <div id="banner" role="status"><strong></strong><span></span></div>
+    <div id="combo" aria-hidden="true"><strong></strong><span></span></div>
+    <p id="lobby-hint">Slice a fruit to start</p>
+    <div id="paused" hidden><strong>Paused</strong><span>Press P, or hold Pause on the phone</span></div>
+
+    <section id="results" aria-label="Results" hidden>
+      <p id="result-rank"></p>
+      <p id="result-score"></p>
+      <p id="result-best"></p>
+      <dl id="result-stats"></dl>
+    </section>
+
+    <aside id="sensors">
+      <canvas id="preview" width="320" height="240" hidden aria-label="Camera preview"></canvas>
+      <ul>
+        <li id="chip-body"><i></i><span>Body: mouse</span></li>
+        <li id="chip-phone"><i></i><span>Phone: not connected</span></li>
+      </ul>
+    </aside>
+
+    <main id="setup">
+      <div class="setup-inner">
+        <header>
+          <h1>Body Move Ninja</h1>
+          <p>Your arm places the sword, your phone turns it. Stand about two metres from the screen, put on headphones, and cut whatever flies at you.</p>
+        </header>
+        <div class="steps">
+          <section class="step" id="step-camera">
+            <h2>Camera</h2>
+            <p>Finds your hand and your head. The video is processed on this computer and never leaves it.</p>
+            <div class="hand-picker" role="radiogroup" aria-label="Sword hand">
+              <label><input type="radio" name="hand" value="left" /><span>Left hand</span></label>
+              <label><input type="radio" name="hand" value="right" checked /><span>Right hand</span></label>
+            </div>
+            <button id="enable-camera" type="button">Turn on camera</button>
+            <p class="note" id="camera-note" role="status"></p>
+          </section>
+          <section class="step" id="step-phone">
+            <canvas id="qr" width="232" height="232" aria-label="QR code for the phone"></canvas>
+            <div>
+              <h2>Phone</h2>
+              <p class="before">Turn on the camera first. It reads the reply code from your phone.</p>
+              <ol>
+                <li>Scan this code with a phone in the same Wi-Fi.</li>
+                <li>Hold the code that appears on the phone up to the camera.</li>
+              </ol>
+              <p class="local" hidden>The phone warns about the certificate once, because this computer made it itself. Choose Advanced, then continue.</p>
+              <p class="note" id="phone-note" role="status"></p>
+              <button id="next-address" class="quiet" type="button" hidden>Phone cannot reach it? Try another address</button>
+            </div>
+          </section>
+        </div>
+        <footer>
+          <button id="enter" type="button" disabled>Loading the dojo</button>
+          <p>No camera or phone at hand? The sword follows the mouse, and A, D and S lean and duck.</p>
+          <p class="legal"><a href="https://github.com/ManuelB/body-move-ninja" rel="noreferrer">Source code and credits</a></p>
+        </footer>
+      </div>
+    </main>
+  </body>
+</html>
