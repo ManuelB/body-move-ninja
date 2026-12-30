@@ -1,0 +1,31 @@
+# 0006: Statistics and a public leaderboard
+
+- Status: accepted
+- Date: 2026-12-30
+
+## Context
+
+The maker of the game wants to know how it is played, and players want to compare their results. The game is a static site without a server, children play it, and until now it promised that no data leaves the computer.
+
+## Options
+
+1. **An analytics service such as Google Analytics, and a hosted leaderboard.** Quick to add. Two more companies get data about children, and the leaderboard needs an account and a secret.
+2. **A server of our own.** Full control. It has to be run, paid for and protected, for a game that needs nothing else.
+3. **[Crypto Manager](https://github.com/ManuelB/crypto-manager).** Data goes to public Nostr relays: statistics encrypted for the maker of the game, leaderboard entries readable for everyone.
+
+## Decision
+
+Option 3.
+
+- Both parts are off until somebody asks for them. The SDK is not even loaded before that. A grown-up answers the question about statistics; the leaderboard starts with a pseudonym.
+- The two are independent. Statistics do not contain the pseudonym, because the question promises "No names".
+- The start screen says that the leaderboard is public and that nobody should use their real name. Entries can be removed.
+- It only works on manuelb.github.io. Otherwise, copies of this repository would send data to the maker of this one.
+- The built SDK is part of this repository (`src/vendor/crypto-manager`), so nobody else can change what runs in the game. The Content Security Policy only allows its four relays, and a test compares the two.
+
+## Consequences
+
+- The relays see the IP address of everyone who takes part.
+- Results come from the browsers of the players and can be forged. The game hides impossible results, and the maker can hide entries with unsuitable names.
+- Relays promise nothing. If all four fail, the leaderboard is empty, but the game is not affected.
+- Deleting is a request. Relays usually obey it, but a copy may remain somewhere.

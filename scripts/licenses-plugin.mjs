@@ -16,6 +16,7 @@ export const licenses = () => ({
         if (texts.length === 0) this.error(`${name} has no licence file`);
         return `${name} ${version} (${license})\n\n${texts.join('\n\n')}`;
       })
+      .concat(readFileSync('src/vendor/crypto-manager/LICENSES.txt', 'utf8').trim())
       .join(`\n\n${'='.repeat(78)}\n\n`);
     this.emitFile({ type: 'asset', fileName: 'licenses.txt', source });
   },

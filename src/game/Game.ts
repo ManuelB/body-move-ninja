@@ -72,6 +72,8 @@ export class Game {
   paused = false;
   /** Called with every hit, so the phone can vibrate. */
   onHaptic: (milliseconds: number) => void = () => {};
+  onRoundStart: () => void = () => {};
+  onRoundEnd: (mode: Mode, points: number, seconds: number) => void = () => {};
 
   private mode: Mode = 'arcade';
   private director = new PhaseDirector('arcade', Math.random);
@@ -124,6 +126,7 @@ export class Game {
     this.nextPickup = 16;
     this.fusion.recenterHead();
     this.hud.startRound(mode);
+    this.onRoundStart();
     this.audio.setMusic(1);
     this.audio.gong(146.8);
   }
@@ -226,6 +229,7 @@ export class Game {
     const combo = this.score.update(Infinity);
     if (combo) this.hud.combo(combo.count, combo.points);
     this.hud.showResults(this.mode, stats, this.score.accuracy, rank(stats.score));
+    this.onRoundEnd(this.mode, stats.score, this.director.elapsed);
     this.audio.gong(110);
     // The player is probably still slashing; do not start the next round by accident.
     this.enterLobby(3);

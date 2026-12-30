@@ -34,6 +34,7 @@
       <p id="result-rank"></p>
       <p id="result-score"></p>
       <p id="result-best"></p>
+      <p id="result-place" role="status"></p>
       <dl id="result-stats"></dl>
     </section>
 
@@ -74,6 +75,25 @@
               <p class="local" hidden>The phone warns about the certificate once, because this computer made it itself. Choose Advanced, then continue.</p>
               <p class="note" id="phone-note" role="status"></p>
               <button id="next-address" class="quiet" type="button" hidden>Phone cannot reach it? Try another address</button>
+            </div>
+          </section>
+          <section class="step" id="online" hidden>
+            <div>
+              <h2>Public leaderboard</h2>
+              <p>Enter a pseudonym if you want to join. <strong>Everyone on the internet can see it, so do not use your real name.</strong> It comes from public Nostr relays, which see your IP address.</p>
+              <label>Pseudonym <input id="pseudonym" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Turbo Turtle" /></label>
+              <button id="show-board" class="quiet" type="button">Show leaderboard</button>
+              <button id="remove-entries" class="quiet" type="button" hidden>Remove my entries</button>
+              <div id="boards" hidden>
+                <div id="board-arcade"><h3>Arcade</h3><ol></ol><p></p></div>
+                <div id="board-survival"><h3>Survival</h3><ol></ol><p></p></div>
+              </div>
+            </div>
+            <div role="group" aria-label="Statistics">
+              <h2>Statistics</h2>
+              <p><strong>For grown-ups:</strong> may we count how this game is played? The maker of the game gets visits, playing time, language and results, encrypted through public relays. No names, no video, no ads. <a href="https://github.com/ManuelB/body-move-ninja#privacy" target="_blank" rel="noreferrer">Details</a></p>
+              <div class="choice"><button id="stats-yes" type="button">Yes</button><button id="stats-no" type="button">No</button></div>
+              <p class="note" id="stats-note" role="status"></p>
             </div>
           </section>
         </div>

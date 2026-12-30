@@ -10,6 +10,7 @@ import { Stage } from './engine/Stage';
 import { Sword } from './engine/Sword';
 import { Game } from './game/Game';
 import type { PhaseId } from './game/phases';
+import { Online } from './online';
 import { BodyTracker } from './tracking/BodyTracker';
 import type { Hand } from './tracking/bodyPose';
 import { PhoneLink } from './tracking/PhoneLink';
@@ -24,6 +25,7 @@ const fusion = new SwordFusion();
 const hud = new Hud(stage);
 const body = new BodyTracker($<HTMLCanvasElement>('preview'));
 const phone = new PhoneLink();
+const online = Online.available ? new Online() : null;
 let game: Game | null = null;
 
 // -------------------------------------------------------------- sensors
@@ -133,7 +135,7 @@ const updateLean = () =>
   fusion.setLean((held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0), held.has('KeyS') ? -1 : 0);
 let muted = false;
 addEventListener('keydown', (e) => {
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target === $('pseudonym')) return;
   held.add(e.code);
   updateLean();
   if (e.code === 'KeyP') game?.togglePause();
@@ -184,6 +186,11 @@ enter.addEventListener('click', async () => {
   const sword = new Sword(stage.scene, models.katana);
   game = new Game(stage, models, physics, audio, new Effects(stage.scene), sword, fusion, hud);
   game.onHaptic = (ms) => phone.send({ type: 'vibrate', ms });
+  if (online) {
+    game.onRoundStart = () => online.roundStarted();
+    game.onRoundEnd = (mode, points, seconds) => online.roundFinished(mode, points, seconds);
+    online.enter();
+  }
   document.body.dataset.state = 'lobby';
   $('paused').append($('step-phone')); // to connect or reconnect later
   game.enterLobby();

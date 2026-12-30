@@ -1,5 +1,8 @@
+/** Public Nostr relays for the opt-in statistics and the leaderboard, the defaults of the SDK in src/vendor/crypto-manager */
+const RELAYS = 'wss://nos.lol wss://relay.primal.net wss://nostr.mom wss://offchain.pub';
+
 /**
- * Everything the game needs is served from its own origin. Restricting
+ * Everything the game needs is served from its own origin, except for the relays. Restricting
  * connect-src also stops the usage metrics that MediaPipe would otherwise send
  * to Google (see "Privacy" in the README).
  */
@@ -11,7 +14,7 @@ export const CONTENT_SECURITY_POLICY = [
   "media-src 'self' blob:",
   "font-src 'self' data:",
   "worker-src 'self' blob:",
-  "connect-src 'self' blob: data:",
+  `connect-src 'self' blob: data: ${RELAYS}`,
   "object-src 'none'",
   "base-uri 'none'",
 ].join('; ');

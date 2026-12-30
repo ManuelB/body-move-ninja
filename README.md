@@ -51,6 +51,12 @@ Keys: `A` `D` `S` lean and duck, `P` pause, `R` recenter, `M` mute, `F` full scr
 - **Pickups:** a golden apple starts a Power Phase, a frozen lime a Slow Phase.
 - **Bombs:** do not touch. You can hear the fuse.
 
+## Public leaderboard
+
+On the website, enter a pseudonym on the start screen, and your best round of the month appears on the leaderboard for your mode, live for everyone. **The leaderboard is public: do not use your real name.** "Remove my entries" takes everything back that was published from your browser.
+
+The leaderboard has no server. Results travel through public [Nostr](https://nostr.com) relays, so they can be forged; the game only sorts out impossible ones.
+
 ## 3D sound
 
 Every flying object has its own voice, placed in space with the browser's HRTF panner. On headphones you hear whether something comes from the left, the right, above or behind you. Some fruit starts behind your back, so you hear it before you see it. Large fruit hums low and small fruit whistles. All sounds are generated in code.
@@ -86,6 +92,18 @@ If the connection drops, the game pauses and shows a new code.
 - The MediaPipe library normally sends usage metrics to Google. The game blocks that, in `src/tracking/poseWorker.ts` and with a Content Security Policy.
 - GitHub hosts the page and sees the IP address of everyone who opens it, as with any website. To avoid that, run the game yourself.
 
+Two things are optional, and only exist on the website, not when you run the game yourself. Without them, nothing is loaded or sent:
+
+| | Public leaderboard | Statistics |
+| --- | --- | --- |
+| Starts when | you enter a pseudonym and play, or choose "Show leaderboard" | a grown-up answers "Yes" on the start screen |
+| Contains | pseudonym, mode, points, length and time of your best round per month | visits, playing time, language, whether it is a touch device, the website you came from (only its name), rounds and results, a random ID for this browser, and the wallet address from an affiliate link if you used one |
+| Who can read it | everyone on the internet | only the maker of the game, because it is encrypted ([Crypto Manager](https://github.com/ManuelB/crypto-manager)) |
+| Kept for | about 100 days | about 100 days on the relays, longer at the maker of the game |
+| How to end it | "Remove my entries". The relays are asked to delete them, but somebody may have made copies | "No" stops it and deletes the ID in the browser |
+
+Both use four public relays: nos.lol, relay.primal.net, nostr.mom and offchain.pub. They see your IP address. Statistics never contain the pseudonym, video or motion data. Responsible for the website: Manuel Blechschmidt, contact through [GitHub issues](https://github.com/ManuelB/body-move-ninja/issues).
+
 ## Run it yourself
 
 You need Node.js 20.19 or newer.
@@ -119,6 +137,8 @@ In development mode the keys `1` to `7` start a phase immediately.
 | `src/engine` | Stage, models, mesh slicing, effects, physics |
 | `src/audio` | 3D sound and music |
 | `src/controller` | The page on the phone |
+| `src/online.ts` | Statistics and public leaderboard |
+| `src/vendor/crypto-manager` | Built SDK of [Crypto Manager](https://github.com/ManuelB/crypto-manager). To update it, build it there and copy `dist/sdk/tracker.mjs` and `LICENSES.txt` |
 | `server` | Vite plugins: HTTPS for the phone during local use, security headers |
 
 Every push to `main` is tested and published to GitHub Pages.
