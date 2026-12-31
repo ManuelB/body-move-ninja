@@ -8,10 +8,12 @@ A 3D browser game inspired by Fruit Ninja. You hold a sword: your **webcam** see
 
 **[Open the game](https://manuelb.github.io/body-move-ninja/)** on a computer with a webcam. You also need a phone in the same Wi-Fi.
 
+The website first asks a grown-up to allow [statistics](#privacy). Without that, the game stays closed there.
+
 1. Turn on the camera and pick your sword hand.
 2. Scan the code on the screen with the phone and tap **Draw the sword**.
-3. The phone answers with a code of its own. Hold it up to the camera, about 30 cm away.
-4. Put on headphones, point the top edge of the phone at the screen and press **Hold to calibrate** for about a second. This also takes you into the dojo.
+3. The phone answers with a code of its own. Hold it up to the camera, about 30 cm away. As soon as the phone is connected, you are in the dojo.
+4. Put on headphones, point the top edge of the phone at the screen and press **Hold to calibrate** for about a second. Before that, no fruit can be sliced.
 5. Step back about two metres and slice a fruit to start.
 
 Without a phone, click **Enter the dojo**.
@@ -94,15 +96,15 @@ If the connection drops, the game pauses and shows a new code.
 - The MediaPipe library normally sends usage metrics to Google. The game blocks that, in `src/tracking/poseWorker.ts` and with a Content Security Policy.
 - GitHub hosts the page and sees the IP address of everyone who opens it, as with any website. To avoid that, run the game yourself.
 
-Two things are optional, and only exist on the website, not when you run the game yourself. Without them, nothing is loaded or sent:
+Two things only exist on the website, not when you [run the game yourself](#run-it-yourself). The public leaderboard is optional. The statistics are the condition for playing there: the game only opens after a grown-up has agreed, and nothing is loaded or sent before that.
 
 | | Public leaderboard | Statistics |
 | --- | --- | --- |
-| Starts when | you enter a pseudonym and play, or choose "Show leaderboard" | a grown-up answers "Yes" on the start screen |
+| Starts when | you enter a pseudonym and play, or choose "Show leaderboard" | a grown-up chooses "Agree and play" |
 | Contains | pseudonym, mode, points, length and time of your best round per month | see below |
 | Who can read it | everyone on the internet | only the maker of the game, because it is encrypted ([Crypto Manager](https://github.com/ManuelB/crypto-manager)) |
 | Kept for | about 100 days | about 100 days on the relays, longer at the maker of the game |
-| How to end it | "Remove my entries". The relays are asked to delete them, but somebody may have made copies | "No" stops it and deletes the ID in the browser |
+| How to end it | "Remove my entries". The relays are asked to delete them, but somebody may have made copies | "Turn off statistics" on the start screen. This deletes the ID in the browser and closes the game |
 
 Statistics contain:
 

@@ -129,6 +129,11 @@ export class Game {
     this.addMenuFruit('orange', 2.5, 'Survival', '3 lives', armedAt, () => this.start('survival'));
   }
 
+  /** @param delay seconds until a slice can start a round, from now on */
+  armMenu(delay: number): void {
+    for (const flyer of this.flyers) if (flyer.kind === 'menu') flyer.armedAt = flyer.age + delay;
+  }
+
   start(mode: Mode): void {
     this.clearFlyers();
     this.mode = mode;

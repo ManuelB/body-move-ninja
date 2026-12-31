@@ -3,8 +3,9 @@ import type { Mode } from './game/phases';
 import type { Leaderboard, Tracker, View } from './vendor/crypto-manager/sdk.mjs';
 
 /**
- * Opt-in statistics and the public leaderboard. Both travel through public Nostr relays, see
- * docs/adr/0006-statistics-and-leaderboard.md. The SDK is only loaded once somebody agrees or asks for the leaderboard.
+ * Statistics and the public leaderboard. Both travel through public Nostr relays, see
+ * docs/adr/0006-statistics-and-leaderboard.md. The website only opens the game after a grown-up has agreed to the
+ * statistics. Before that, the SDK is not even loaded.
  */
 const HOST = 'manuelb.github.io';
 const OWNER = {
@@ -58,10 +59,23 @@ export class Online {
       $('remove-entries').hidden = true;
       this.track('leaderboard_remove');
     });
-    $('stats-yes').addEventListener('click', () => this.answer(true));
+    $('stats-yes').addEventListener('click', () => {
+      this.answer(true);
+      $('enable-camera').focus();
+    });
     $('stats-no').addEventListener('click', () => this.answer(false));
-    const answer = read(STATS_KEY);
-    if (answer === YES || answer === 'no') this.answer(answer === YES);
+    if (read(STATS_KEY) === YES) this.answer(true);
+    else this.updateGate();
+  }
+
+  /** Nobody has agreed to the statistics (any more), so the game stays closed. */
+  get closed(): boolean {
+    return !this.agreed;
+  }
+
+  private updateGate(): void {
+    document.body.toggleAttribute('data-gate', this.closed);
+    if (this.closed) $('stats-yes').focus();
   }
 
   /** Nothing happens without a yes. Never pass on anything a player has typed. */
@@ -111,9 +125,7 @@ export class Online {
     const agreed = this.agreed;
     this.agreed = yes;
     write(STATS_KEY, yes ? YES : 'no');
-    $('stats-yes').setAttribute('aria-pressed', String(yes));
-    $('stats-no').setAttribute('aria-pressed', String(!yes));
-    $('stats-note').textContent = yes ? 'Thank you. You can change this at any time.' : 'Nothing is counted.';
+    this.updateGate();
     if (!yes) {
       this.early = [];
       this.tracker?.consent(false);

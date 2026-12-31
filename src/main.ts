@@ -73,17 +73,33 @@ phone.onPose = (orientation, time) => fusion.onPhone(orientation, time);
 phone.onRecenter = () => {
   fusion.recenter();
   track('calibrate');
-  // Calibrating is the last step of the setup, so nobody has to walk back to the button.
-  // The player still stands right in front of the screen: leave time to step back before a fruit can start a round.
-  void enterDojo('phone', 3);
+  if (aiming) aim(false);
 };
 phone.onHand = setHand;
 phone.onPause = () => game?.togglePause();
+/**
+ * A phone has connected but does not know yet where the screen is, so the sword points anywhere.
+ * Until it is calibrated, no fruit can start a round by accident.
+ */
+let aiming = false;
+function aim(waiting: boolean): void {
+  aiming = waiting;
+  $('lobby-hint').textContent = waiting ? 'Point the phone at the screen and hold its button to calibrate' : 'Slice a fruit to start';
+  game?.armMenu(menuDelay());
+}
+/** The player still stands right in front of the screen: leave time to step back. */
+const menuDelay = () => (aiming ? Infinity : 3);
 let phoneBefore: string = phone.state;
 let problemBefore = phone.problem;
 phone.onChange = () => {
   const connected = phone.state === 'connected';
-  if (connected && phoneBefore !== 'connected') track('phone_connected');
+  if (connected && phoneBefore !== 'connected') {
+    track('phone_connected');
+    aim(true);
+    // The phone is the last thing to set up, so nobody has to walk back to the button.
+    void enterDojo('phone');
+  }
+  if (!connected && aiming) aim(false);
   if (phone.problem && phone.problem !== problemBefore) track('phone_problem', { problem: phone.problem });
   phoneBefore = phone.state;
   problemBefore = phone.problem;
@@ -201,9 +217,8 @@ ready.catch((error: Error) => {
 });
 enter.addEventListener('click', () => void enterDojo('button'));
 
-/** @param armedAt seconds until a slice can start a round */
-async function enterDojo(by: 'button' | 'phone', armedAt?: number): Promise<void> {
-  if (entering) return;
+async function enterDojo(by: 'button' | 'phone'): Promise<void> {
+  if (entering || online?.closed) return;
   entering = true;
   enter.disabled = true;
   // Browsers only allow sound after a click: the one on this button, or before a phone can connect, the one that turned on the camera.
@@ -226,7 +241,7 @@ async function enterDojo(by: 'button' | 'phone', armedAt?: number): Promise<void
   }
   document.body.dataset.state = 'lobby';
   $('paused').append($('step-phone')); // to connect or reconnect later
-  game.enterLobby(armedAt);
+  game.enterLobby(by === 'phone' || aiming ? menuDelay() : undefined);
   if (import.meta.env.DEV) Object.assign(window, { game, fusion, audio, stage });
 }
 
