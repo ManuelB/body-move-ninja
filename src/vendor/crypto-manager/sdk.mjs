@@ -2824,9 +2824,11 @@ function u0(e, t, n = cu(32)) {
 	}(a, o, n);
 	return ah.encode(ou(new Uint8Array([2]), n, o, s));
 }
+// src/sdk/device.ts
+var d0 = (e, t) => e.find(([, e]) => e.test(t))?.[0] ?? "other", 
 // src/sdk/tracker.ts
-var d0 = 86400, ev = 1e4, tv = 1e3, nv = 30, rv = 30, iv = 300;
-function av({ app: e, adminKey: t, relays: n = ls }) {
+ev = 86400, tv = 1e4, nv = 2e3, rv = 5, iv = 30, av = 30, ov = 300;
+function sv({ app: e, adminKey: t, relays: n = ls }) {
 	if (!a(e)) throw Error("app: lower-case letters, digits and hyphens only");
 	let r = ig(t), i = {
 		player: `cm:${e}:player`,
@@ -2836,20 +2838,20 @@ function av({ app: e, adminKey: t, relays: n = ls }) {
 	// node_modules/nostr-tools/node_modules/@noble/hashes/hkdf.js
 	function(e, t, n) {
 		return cl(e), n === void 0 && (n = new Uint8Array(e.outputLen)), n0(e, n, t);
-	})(id, nc.getSharedSecret(u, X("02" + r)).subarray(1, 33), o0.encode("nip44-v2")), f = sv(), p = !1, m = "", h, g = [], _, v, y = null, b = rv;
-	function x() {
-		w() >= b && (T(), b = iv), C();
+	})(id, nc.getSharedSecret(u, X("02" + r)).subarray(1, 33), o0.encode("nip44-v2")), f = lv(), p = !1, m = "", h, g = [], _, v, y = null, b = av, x = 0;
+	function S() {
+		T() >= b && (E(), b = ov), w();
 	}
-	function S(e, t = {}) {
+	function C(e, t = {}) {
 		if (!p) return;
 		let n = c({
 			n: e,
-			t: ov(),
+			t: cv(),
 			d: t
 		});
-		n ? (g.push(n), clearTimeout(v), v = setTimeout(C, tv)) : console.warn(`Crypto Manager: event "${e}" has an invalid format`);
+		n ? (g.push(n), clearTimeout(v), v = setTimeout(w, nv)) : console.warn(`Crypto Manager: event "${e}" has an invalid format`);
 	}
-	function C() {
+	function w() {
 		if (clearTimeout(v), p && g.length !== 0) try {
 			let t = l({
 				v: 1,
@@ -2860,35 +2862,48 @@ function av({ app: e, adminKey: t, relays: n = ls }) {
 				ev: g
 			});
 			if (g = [], !t) return;
-			let n = ov();
+			let n = cv();
 			s.add(ef({
 				kind: 4711,
 				created_at: n,
-				tags: [["p", r], ["expiration", String(n + 100 * d0)]],
+				tags: [["p", r], ["expiration", String(n + 100 * ev)]],
 				content: u0(JSON.stringify(t), d)
 			}, u));
 		} catch (e) {
 			console.warn("Crypto Manager:", e);
 		}
 	}
-	let w = () => y === null ? 0 : Math.round((Date.now() - y) / 1e3);
-	function T() {
-		let e = w();
-		e > 0 && S("active", { seconds: e }), y = y === null ? null : Date.now();
+	let T = () => y === null ? 0 : Math.round((Date.now() - y) / 1e3);
+	function E() {
+		let e = T();
+		e > 0 && C("active", { seconds: e }), y = y === null ? null : Date.now();
+	}
+	function D(e, t) {
+		p && x++ < rv && C("error", {
+			type: e instanceof Error ? e.name : "unknown",
+			at: t
+		});
 	}
 	return document.addEventListener("visibilitychange", () => {
-		p && (document.visibilityState === "visible" ? y = Date.now() : (T(), y = null, C()));
-	}), {
+		p && (document.visibilityState === "visible" ? y = Date.now() : (E(), y = null, w()));
+	}), addEventListener("error", (e) => D(e.error, e.filename ? `${e.filename.split(/[?#]/)[0].split("/").pop()}:${e.lineno}` : "unknown")), addEventListener("unhandledrejection", (e) => D(e.reason, "promise")), {
 		consent: function(e) {
-			e ? p || (p = !0, m = sg(i.player) ?? sv(), cg(i.player, m), h = function() {
+			if (!e) {
+				p = !1, g = [], clearInterval(_), clearTimeout(v), s.discard(), lg(i.player), lg(i.ref);
+				return;
+			}
+			if (p) return;
+			p = !0;
+			let t = sg(i.player);
+			m = t ?? lv(), cg(i.player, m), h = function() {
 				let e = new URLSearchParams(location.search).get("ref");
 				if (o(e)) return cg(i.ref, {
 					ref: e,
-					until: ov() + nv * d0
+					until: cv() + iv * ev
 				}), e;
 				let t = sg(i.ref);
-				return t && t.until > ov() && o(t.ref) ? t.ref : void 0;
-			}(), y = document.visibilityState === "visible" ? Date.now() : null, _ = setInterval(x, ev), s.resend(), S("session_start", {
+				return t && t.until > cv() && o(t.ref) ? t.ref : void 0;
+			}(), y = document.visibilityState === "visible" ? Date.now() : null, _ = setInterval(S, tv), s.resend(), C("session_start", {
 				from: function() {
 					try {
 						let { host: e } = new URL(document.referrer);
@@ -2896,24 +2911,47 @@ function av({ app: e, adminKey: t, relays: n = ls }) {
 					} catch {}
 				}(),
 				lang: navigator.language,
-				touch: matchMedia("(pointer: coarse)").matches
-			})) : (p = !1, g = [], clearInterval(_), clearTimeout(v), s.discard(), lg(i.player), lg(i.ref));
+				returning: !!t,
+				...function() {
+					let { userAgent: e, maxTouchPoints: t } = navigator, n = matchMedia("(pointer: coarse)").matches, r = /Tizen|Web0S|SMART-TV|SmartTV|AppleTV|GoogleTV/i.test(e), i = /Macintosh/.test(e) && t > 1;
+					return {
+						device: r ? "tv" : n ? Math.min(screen.width, screen.height) < 600 ? "phone" : "tablet" : "desktop",
+						os: i ? "iOS" : d0([
+							["TV", /Tizen|Web0S/],
+							["Windows", /Windows/],
+							["iOS", /iPhone|iPad|iPod/],
+							["Android", /Android/],
+							["macOS", /Mac OS X/],
+							["ChromeOS", /CrOS/],
+							["Linux", /Linux/]
+						], e),
+						browser: d0([
+							["Edge", /Edg/],
+							["Opera", /OPR/],
+							["Samsung Internet", /SamsungBrowser/],
+							["Firefox", /Firefox|FxiOS/],
+							["Chrome", /Chrome|CriOS/],
+							["Safari", /Safari/]
+						], e)
+					};
+				}()
+			});
 		},
-		track: S,
+		track: C,
 		score: function({ board: e, points: t, seconds: n, nickname: r, wallet: i }) {
-			S("score", {
+			C("score", {
 				board: e,
 				points: t,
 				seconds: n,
 				nickname: r,
 				wallet: o(i) ? i : void 0
-			}), C();
+			}), w();
 		},
-		flush: C
+		flush: w
 	};
 }
-var ov = () => Math.floor(Date.now() / 1e3);
-function sv() {
+var cv = () => Math.floor(Date.now() / 1e3);
+function lv() {
 	return Array.from(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12)), (e) => e.toString(16).padStart(2, "0")).join("");
 }
-export { ls as DEFAULT_RELAYS, r as createLeaderboard, av as createTracker };
+export { ls as DEFAULT_RELAYS, r as createLeaderboard, sv as createTracker };

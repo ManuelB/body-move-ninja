@@ -1,3 +1,4 @@
+import type { RoundResult } from './game/Game';
 import type { Mode } from './game/phases';
 import type { Leaderboard, Tracker, View } from './vendor/crypto-manager/sdk.mjs';
 
@@ -18,7 +19,13 @@ const BOARDS: Record<Mode, { maxPoints: number; minSeconds: number }> = {
 const MODES: Mode[] = ['arcade', 'survival'];
 const SHOWN = 10;
 const STATS_KEY = 'body-move-ninja:stats';
+/** Counts up whenever the question names more data than before. A yes to an older question does not hold any more. */
+const YES = 'yes-2';
+/** Events that happen while the SDK is loading */
+const MAX_EARLY = 30;
 const NAME_KEY = 'body-move-ninja:pseudonym';
+
+type Details = Record<string, string | number | boolean>;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const loadSdk = () => import('./vendor/crypto-manager/sdk.mjs');
@@ -28,6 +35,9 @@ export class Online {
   private leaderboard: Promise<Leaderboard> | null = null;
   private readonly views: Partial<Record<Mode, View>> = {};
   private finished: Mode | null = null;
+  private agreed = false;
+  private early: [name: string, details: Details][] = [];
+  private screen = 'setup';
 
   /** Copies of this repository must not send anything to the owner of the website. */
   static readonly available = location.hostname === HOST;
@@ -40,35 +50,50 @@ export class Online {
       $('show-board').hidden = true;
       $('boards').hidden = false;
       this.renderBoards();
+      this.track('leaderboard_open');
       void this.open();
     });
     $('remove-entries').addEventListener('click', async () => {
       (await this.open())?.removeAll();
       $('remove-entries').hidden = true;
+      this.track('leaderboard_remove');
     });
     $('stats-yes').addEventListener('click', () => this.answer(true));
     $('stats-no').addEventListener('click', () => this.answer(false));
     const answer = read(STATS_KEY);
-    if (answer !== null) this.answer(answer === 'yes');
+    if (answer === YES || answer === 'no') this.answer(answer === YES);
+  }
+
+  /** Nothing happens without a yes. Never pass on anything a player has typed. */
+  track(name: string, details: Details = {}): void {
+    if (!this.agreed) return;
+    if (this.tracker) this.tracker.track(name, details);
+    else if (this.early.length < MAX_EARLY) this.early.push([name, details]);
   }
 
   /** The sword and the menu come into play. From here on, the place is kept up to date. */
-  enter(): void {
+  enter(details: Details): void {
+    this.track('enter', details);
+    this.show('lobby');
     if (this.pseudonym) void this.open();
   }
 
-  roundStarted(): void {
+  roundStarted(details: Details): void {
     this.finished = null;
     $('result-place').textContent = '';
-    this.tracker?.track('game_start');
+    this.track('game_start', details);
+    this.show('round');
   }
 
-  roundFinished(mode: Mode, points: number, seconds: number): void {
+  roundFinished({ mode, points, seconds, ...stats }: RoundResult, details: Details): void {
+    this.track('round_finish', { mode, points, seconds: Math.round(seconds), ...stats, ...details });
+    this.show('results');
     this.tracker?.score({ board: mode, points, seconds: Math.round(seconds) });
     if (!this.pseudonym) return;
     this.finished = mode;
     void this.open().then((leaderboard) => {
-      leaderboard?.submit({ name: this.pseudonym, board: mode, points, seconds });
+      const better = leaderboard?.submit({ name: this.pseudonym, board: mode, points, seconds }) ?? false;
+      this.track('leaderboard_submit', { mode, better });
       this.renderPlace();
     });
   }
@@ -77,20 +102,30 @@ export class Online {
     return $<HTMLInputElement>('pseudonym').value.trim();
   }
 
+  private show(screen: string): void {
+    this.screen = screen;
+    this.track('screen', { name: screen });
+  }
+
   private answer(yes: boolean): void {
-    write(STATS_KEY, yes ? 'yes' : 'no');
+    const agreed = this.agreed;
+    this.agreed = yes;
+    write(STATS_KEY, yes ? YES : 'no');
     $('stats-yes').setAttribute('aria-pressed', String(yes));
     $('stats-no').setAttribute('aria-pressed', String(!yes));
     $('stats-note').textContent = yes ? 'Thank you. You can change this at any time.' : 'Nothing is counted.';
     if (!yes) {
+      this.early = [];
       this.tracker?.consent(false);
       return;
     }
+    if (!agreed) this.early.push(['screen', { name: this.screen }]);
     loadSdk()
       .then(({ createTracker }) => {
         this.tracker ??= createTracker(OWNER);
         // The answer may have changed while loading.
-        this.tracker.consent(read(STATS_KEY) !== 'no');
+        this.tracker.consent(this.agreed);
+        for (const [name, details] of this.early.splice(0)) this.tracker.track(name, details);
       })
       .catch((error: Error) => console.warn(error));
   }

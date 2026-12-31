@@ -67,13 +67,28 @@ const DODGE_DISTANCE = 0.55;
 
 export type GameState = 'idle' | 'lobby' | 'playing';
 
+export interface RoundResult {
+  mode: Mode;
+  points: number;
+  seconds: number;
+  sliced: number;
+  missed: number;
+  /** Percent */
+  accuracy: number;
+  best_combo: number;
+  criticals: number;
+  dodged: number;
+  bombs: number;
+}
+
 export class Game {
   state: GameState = 'idle';
   paused = false;
   /** Called with every hit, so the phone can vibrate. */
   onHaptic: (milliseconds: number) => void = () => {};
-  onRoundStart: () => void = () => {};
-  onRoundEnd: (mode: Mode, points: number, seconds: number) => void = () => {};
+  onRoundStart: (mode: Mode) => void = () => {};
+  onRoundEnd: (result: RoundResult) => void = () => {};
+  onPause: (paused: boolean) => void = () => {};
 
   private mode: Mode = 'arcade';
   private director = new PhaseDirector('arcade', Math.random);
@@ -126,7 +141,7 @@ export class Game {
     this.nextPickup = 16;
     this.fusion.recenterHead();
     this.hud.startRound(mode);
-    this.onRoundStart();
+    this.onRoundStart(mode);
     this.audio.setMusic(1);
     this.audio.gong(146.8);
   }
@@ -135,6 +150,7 @@ export class Game {
   togglePause(): void {
     this.paused = !this.paused;
     this.hud.setPaused(this.paused);
+    this.onPause(this.paused);
     this.audio.setMusic(this.paused ? null : this.state === 'playing' ? 1 : 0);
   }
 
@@ -229,7 +245,11 @@ export class Game {
     const combo = this.score.update(Infinity);
     if (combo) this.hud.combo(combo.count, combo.points);
     this.hud.showResults(this.mode, stats, this.score.accuracy, rank(stats.score));
-    this.onRoundEnd(this.mode, stats.score, this.director.elapsed);
+    this.onRoundEnd({
+      mode: this.mode, points: stats.score, seconds: this.director.elapsed,
+      sliced: stats.sliced, missed: stats.missed, accuracy: Math.round(this.score.accuracy * 100),
+      best_combo: stats.bestCombo, criticals: stats.criticals, dodged: stats.dodged, bombs: stats.bombs,
+    });
     this.audio.gong(110);
     // The player is probably still slashing; do not start the next round by accident.
     this.enterLobby(3);

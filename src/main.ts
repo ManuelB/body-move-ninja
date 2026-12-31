@@ -27,6 +27,8 @@ const body = new BodyTracker($<HTMLCanvasElement>('preview'));
 const phone = new PhoneLink();
 const online = Online.available ? new Online() : null;
 let game: Game | null = null;
+/** For the optional statistics. Does nothing without permission. */
+const track: Online['track'] = (name, details) => online?.track(name, details);
 
 // -------------------------------------------------------------- sensors
 
@@ -39,6 +41,7 @@ document.querySelectorAll<HTMLInputElement>('input[name="hand"]').forEach((input
   input.addEventListener('change', () => {
     setHand(input.value as Hand);
     phone.send({ type: 'hand', hand: input.value as Hand });
+    track('hand', { hand: input.value });
   }),
 );
 
@@ -54,8 +57,10 @@ $('enable-camera').addEventListener('click', async () => {
     button.hidden = true;
     note.textContent = 'Camera is on. Step back until your shoulders are visible.';
     $('step-camera').classList.add('done');
+    track('camera', { ok: true });
     preparePhone();
   } catch (error) {
+    track('camera', { ok: false, reason: (error as Error).name });
     button.disabled = false;
     note.textContent =
       (error as Error).name === 'NotAllowedError'
@@ -65,11 +70,23 @@ $('enable-camera').addEventListener('click', async () => {
 });
 
 phone.onPose = (orientation, time) => fusion.onPhone(orientation, time);
-phone.onRecenter = () => fusion.recenter();
+phone.onRecenter = () => {
+  fusion.recenter();
+  track('calibrate');
+  // Calibrating is the last step of the setup, so nobody has to walk back to the button.
+  // The player still stands right in front of the screen: leave time to step back before a fruit can start a round.
+  void enterDojo('phone', 3);
+};
 phone.onHand = setHand;
 phone.onPause = () => game?.togglePause();
+let phoneBefore: string = phone.state;
+let problemBefore = phone.problem;
 phone.onChange = () => {
   const connected = phone.state === 'connected';
+  if (connected && phoneBefore !== 'connected') track('phone_connected');
+  if (phone.problem && phone.problem !== problemBefore) track('phone_problem', { problem: phone.problem });
+  phoneBefore = phone.state;
+  problemBefore = phone.problem;
   $('step-phone').dataset.link = phone.state;
   $('step-phone').classList.toggle('done', connected);
   $('phone-note').textContent = phoneNote();
@@ -140,8 +157,14 @@ addEventListener('keydown', (e) => {
   updateLean();
   if (e.code === 'KeyP') game?.togglePause();
   if (e.code === 'KeyR') fusion.recenter();
-  if (e.code === 'KeyM' && audio) audio.muted = muted = !muted;
-  if (e.code === 'KeyF') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+  if (e.code === 'KeyM' && audio) {
+    audio.muted = muted = !muted;
+    track('sound', { on: !muted });
+  }
+  if (e.code === 'KeyF') {
+    track('fullscreen', { on: !document.fullscreenElement });
+    void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+  }
   const phases: PhaseId[] = ['power', 'slow', 'frenzy', 'shuriken', 'blackout', 'dragon', 'boss'];
   const index = Number(e.key) - 1;
   if (import.meta.env.DEV && phases[index]) game?.triggerPhase(phases[index]);
@@ -159,43 +182,53 @@ addEventListener('blur', () => {
 
 let audio: AudioEngine | null = null;
 const enter = $<HTMLButtonElement>('enter');
+let entering = false;
 
 const ready = Promise.all([
   loadModels((done, total) => (enter.textContent = `Loading the dojo ${Math.round((done / total) * 100)}%`)),
   Physics.create(),
-]);
-ready
-  .then(async ([models]) => {
-    const all = [...Object.values(models.fruits), ...Object.values(models.specials)];
-    await stage.prewarm(all.flatMap((m) => [m.skin, m.flesh]));
-    enter.textContent = 'Enter the dojo';
-    enter.disabled = false;
-  })
-  .catch((error: Error) => {
-    console.error(error);
-    enter.textContent = 'The dojo failed to load';
-  });
+]).then(async ([models, physics]) => {
+  const all = [...Object.values(models.fruits), ...Object.values(models.specials)];
+  await stage.prewarm(all.flatMap((m) => [m.skin, m.flesh]));
+  enter.textContent = 'Enter the dojo';
+  enter.disabled = entering;
+  track('loaded', { seconds: Math.round(performance.now() / 1000) });
+  return [models, physics] as const;
+});
+ready.catch((error: Error) => {
+  console.error(error);
+  enter.textContent = 'The dojo failed to load';
+});
+enter.addEventListener('click', () => void enterDojo('button'));
 
-enter.addEventListener('click', async () => {
-  if (game) return;
+/** @param armedAt seconds until a slice can start a round */
+async function enterDojo(by: 'button' | 'phone', armedAt?: number): Promise<void> {
+  if (entering) return;
+  entering = true;
   enter.disabled = true;
-  // Browsers only allow sound after a click, so the audio engine starts here.
+  // Browsers only allow sound after a click: the one on this button, or before a phone can connect, the one that turned on the camera.
   audio = new AudioEngine();
   void audio.resume();
-  const [models, physics] = await ready;
+  const loaded = await ready.catch(() => null);
+  if (!loaded) return;
+  const [models, physics] = loaded;
   const sword = new Sword(stage.scene, models.katana);
   game = new Game(stage, models, physics, audio, new Effects(stage.scene), sword, fusion, hud);
   game.onHaptic = (ms) => phone.send({ type: 'vibrate', ms });
   if (online) {
-    game.onRoundStart = () => online.roundStarted();
-    game.onRoundEnd = (mode, points, seconds) => online.roundFinished(mode, points, seconds);
-    online.enter();
+    game.onRoundStart = (mode) => {
+      frames = playTime = 0;
+      online.roundStarted({ mode, control: fusion.source, hand: fusion.hand });
+    };
+    game.onRoundEnd = (result) => online.roundFinished(result, { control: fusion.source, fps: Math.round(frames / Math.max(1, playTime)) });
+    game.onPause = (paused) => track(paused ? 'pause' : 'resume');
+    online.enter({ by, control: fusion.source });
   }
   document.body.dataset.state = 'lobby';
   $('paused').append($('step-phone')); // to connect or reconnect later
-  game.enterLobby();
+  game.enterLobby(armedAt);
   if (import.meta.env.DEV) Object.assign(window, { game, fusion, audio, stage });
-});
+}
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game && !game.paused) game.togglePause();
@@ -203,10 +236,17 @@ document.addEventListener('visibilitychange', () => {
 
 let last = performance.now();
 let chipTimer = 0;
+/** Of the current round */
+let frames = 0;
+let playTime = 0;
 stage.renderer.setAnimationLoop((time: number) => {
   const frame = Math.max(0, (time - last) / 1000);
   last = time;
   const dt = Math.min(frame, 0.05);
+  if (game?.state === 'playing' && !game.paused) {
+    frames++;
+    playTime += frame;
+  }
   if (game) game.update(performance.now() / 1000, dt);
   else stage.update(dt, fusion.head);
   hud.updateLabels();

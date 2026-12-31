@@ -11,8 +11,10 @@ A 3D browser game inspired by Fruit Ninja. You hold a sword: your **webcam** see
 1. Turn on the camera and pick your sword hand.
 2. Scan the code on the screen with the phone and tap **Draw the sword**.
 3. The phone answers with a code of its own. Hold it up to the camera, about 30 cm away.
-4. Point the top edge of the phone at the screen and hold **Calibrate**.
-5. Put on headphones, click **Enter the dojo**, step back about two metres and slice a fruit to start.
+4. Put on headphones, point the top edge of the phone at the screen and press **Hold to calibrate** for about a second. This also takes you into the dojo.
+5. Step back about two metres and slice a fruit to start.
+
+Without a phone, click **Enter the dojo**.
 
 Hold the phone firmly or use a wrist strap, and make sure nobody stands within arm's reach.
 
@@ -97,10 +99,17 @@ Two things are optional, and only exist on the website, not when you run the gam
 | | Public leaderboard | Statistics |
 | --- | --- | --- |
 | Starts when | you enter a pseudonym and play, or choose "Show leaderboard" | a grown-up answers "Yes" on the start screen |
-| Contains | pseudonym, mode, points, length and time of your best round per month | visits, playing time, language, whether it is a touch device, the website you came from (only its name), rounds and results, a random ID for this browser, and the wallet address from an affiliate link if you used one |
+| Contains | pseudonym, mode, points, length and time of your best round per month | see below |
 | Who can read it | everyone on the internet | only the maker of the game, because it is encrypted ([Crypto Manager](https://github.com/ManuelB/crypto-manager)) |
 | Kept for | about 100 days | about 100 days on the relays, longer at the maker of the game |
 | How to end it | "Remove my entries". The relays are asked to delete them, but somebody may have made copies | "No" stops it and deletes the ID in the browser |
+
+Statistics contain:
+
+- **Visit:** a random ID for this browser, playing time, kind of device, operating system, browser, language, the website you came from (only its name), and the wallet address from an affiliate link if you used one
+- **Setup:** how long loading took, whether camera and phone worked and if not, what kind of problem it was, calibration, sword hand
+- **Game:** screens, start of a round, and its result: mode, points, length, fruit sliced and missed, accuracy, combos, critical hits, dodges, bombs, kind of control and frames per second
+- **Also:** pausing, sound, full screen, opening the leaderboard, adding or removing entries, and for errors in the game their type and line of code
 
 Both use four public relays: nos.lol, relay.primal.net, nostr.mom and offchain.pub. They see your IP address. Statistics never contain the pseudonym, video or motion data. Responsible for the website: Manuel Blechschmidt, contact through [GitHub issues](https://github.com/ManuelB/body-move-ninja/issues).
 

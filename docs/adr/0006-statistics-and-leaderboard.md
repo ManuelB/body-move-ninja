@@ -19,6 +19,7 @@ Option 3.
 
 - Both parts are off until somebody asks for them. The SDK is not even loaded before that. A grown-up answers the question about statistics; the leaderboard starts with a pseudonym.
 - The two are independent. Statistics do not contain the pseudonym, because the question promises "No names".
+- Statistics cover the steps from setup to result, so that it shows where players give up. The full list is in the README. Whenever it grows, the question on the start screen changes with it and is asked again.
 - The start screen says that the leaderboard is public and that nobody should use their real name. Entries can be removed.
 - It only works on manuelb.github.io. Otherwise, copies of this repository would send data to the maker of this one.
 - The built SDK is part of this repository (`src/vendor/crypto-manager`), so nobody else can change what runs in the game. The Content Security Policy only allows its four relays, and a test compares the two.
