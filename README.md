@@ -57,7 +57,7 @@ Keys: `A` `D` `S` lean and duck, `P` pause, `R` recenter, `M` mute, `F` full scr
 
 ## Public leaderboard
 
-On the website, enter a pseudonym on the start screen, and your best round of the month appears on the leaderboard for your mode, live for everyone. **The leaderboard is public: do not use your real name.** "Remove my entries" takes everything back that was published from your browser.
+On the website, your best round of the month appears on the leaderboard for your mode by itself, live for everyone. You are called "Player" and five characters, for example "Player 3f2a9". They come from a [key pair](https://github.com/ManuelB/crypto-manager/blob/main/docs/adr/0011-player-keys.md) that your browser makes for you. If you like, choose a pseudonym on the start screen. **The leaderboard is public: do not use your real name.** "Take me off the leaderboard" takes everything back that was published from your browser, and later rounds stay away.
 
 The leaderboard has no server. Results travel through public [Nostr](https://nostr.com) relays, so they can be forged; the game only sorts out impossible ones.
 
@@ -96,24 +96,24 @@ If the connection drops, the game pauses and shows a new code.
 - The MediaPipe library normally sends usage metrics to Google. The game blocks that, in `src/tracking/poseWorker.ts` and with a Content Security Policy.
 - GitHub hosts the page and sees the IP address of everyone who opens it, as with any website. To avoid that, run the game yourself.
 
-Two things only exist on the website, not when you [run the game yourself](#run-it-yourself). The public leaderboard is optional. The statistics are the condition for playing there: the game only opens after a grown-up has agreed, and nothing is loaded or sent before that.
+Two things only exist on the website, not when you [run the game yourself](#run-it-yourself). Agreeing to them is the condition for playing there: the game only opens after a grown-up has agreed, and nothing is loaded or sent before that. You can leave the leaderboard at any time and still play.
 
 | | Public leaderboard | Statistics |
 | --- | --- | --- |
-| Starts when | you enter a pseudonym and play, or choose "Show leaderboard" | a grown-up chooses "Agree and play" |
-| Contains | pseudonym, mode, points, length and time of your best round per month | see below |
+| Starts when | a grown-up chooses "Agree and play" | a grown-up chooses "Agree and play" |
+| Contains | your public key, a pseudonym if you have chosen one, mode, points, length and time of your best round per month | see below |
 | Who can read it | everyone on the internet | only the maker of the game, because it is encrypted ([Crypto Manager](https://github.com/ManuelB/crypto-manager)) |
 | Kept for | about 100 days | about 100 days on the relays, longer at the maker of the game |
-| How to end it | "Remove my entries". The relays are asked to delete them, but somebody may have made copies | "Turn off statistics" on the start screen. This deletes the ID in the browser and closes the game |
+| How to end it | "Take me off the leaderboard". The relays are asked to delete them, but somebody may have made copies | "Turn off statistics" on the start screen. This also takes you off the leaderboard, deletes the key pair in the browser and closes the game |
 
 Statistics contain:
 
-- **Visit:** a random ID for this browser, playing time, kind of device, operating system, browser, language, the website you came from (only its name), and the wallet address from an affiliate link if you used one
+- **Visit:** an ID made from your public key, playing time, kind of device, operating system, browser, language, the website you came from (only its name), and the wallet address from an affiliate link if you used one
 - **Setup:** how long loading took, whether camera and phone worked and if not, what kind of problem it was, calibration, sword hand
 - **Game:** screens, start of a round, and its result: mode, points, length, fruit sliced and missed, accuracy, combos, critical hits, dodges, bombs, kind of control and frames per second
-- **Also:** pausing, sound, full screen, opening the leaderboard, adding or removing entries, and for errors in the game their type and line of code
+- **Also:** pausing, sound, full screen, that you change your name (not the name itself), leaving or joining the leaderboard, and for errors in the game their type and line of code
 
-Both use four public relays: nos.lol, relay.primal.net, nostr.mom and offchain.pub. They see your IP address. Statistics never contain the pseudonym, video or motion data. Responsible for the website: Manuel Blechschmidt, contact through [GitHub issues](https://github.com/ManuelB/body-move-ninja/issues).
+Both use four public relays at a time, out of seven: nos.lol, relay.primal.net, nostr.mom, offchain.pub, relay.snort.social, nostr.bitcoiner.social and purplerelay.com. If one refuses, the next one takes over. They see your IP address. Statistics never contain the pseudonym, video or motion data. Because both use the same key pair, the maker of the game can see which leaderboard entry belongs to which visits; nobody else can. The secret key stays in your browser. Responsible for the website: Manuel Blechschmidt, contact through [GitHub issues](https://github.com/ManuelB/body-move-ninja/issues).
 
 ## Run it yourself
 

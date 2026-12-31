@@ -51,7 +51,7 @@
       <div>
         <h1>Body Move Ninja</h1>
         <h2 id="gate-title">Before you play</h2>
-        <p><strong>For grown-ups:</strong> to play here, please allow us to count how the game is played. The maker of the game gets visits, playing time, what is clicked and played, results, device, browser and language, encrypted through public relays. No names, no video, no ads. <a href="https://github.com/ManuelB/body-move-ninja#privacy" target="_blank" rel="noreferrer">Details</a></p>
+        <p><strong>For grown-ups:</strong> to play here, please allow us to count how the game is played and to show results on a public leaderboard. The maker of the game gets visits, playing time, what is clicked and played, results, device, browser and language, encrypted through public relays. Everyone on the internet can see the leaderboard: the best round of the month, under a made-up name like "Player 3f2a9" or a pseudonym. For this, the browser makes a key pair for the player. No real names, no video, no ads. <a href="https://github.com/ManuelB/body-move-ninja#privacy" target="_blank" rel="noreferrer">Details</a></p>
         <button id="stats-yes" type="button">Agree and play</button>
         <p>Without your agreement, the game cannot be played on this website. You can <a href="https://github.com/ManuelB/body-move-ninja#run-it-yourself" target="_blank" rel="noreferrer">run it yourself</a> without statistics.</p>
       </div>
@@ -91,11 +91,15 @@
           <section class="step" id="online" hidden>
             <div>
               <h2>Public leaderboard</h2>
-              <p>Enter a pseudonym if you want to join. <strong>Everyone on the internet can see it, so do not use your real name.</strong> It comes from public Nostr relays, which see your IP address.</p>
-              <label>Pseudonym <input id="pseudonym" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Turbo Turtle" /></label>
-              <button id="show-board" class="quiet" type="button">Show leaderboard</button>
-              <button id="remove-entries" class="quiet" type="button" hidden>Remove my entries</button>
-              <div id="boards" hidden>
+              <p id="player" role="status"></p>
+              <form id="name-form" hidden>
+                <label for="pseudonym">Pseudonym (optional)</label>
+                <input id="pseudonym" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Turbo Turtle" />
+                <button type="submit">Change name</button>
+              </form>
+              <p><strong>Everyone on the internet can see this, so do not use your real name.</strong> It comes from public Nostr relays, which see your IP address.</p>
+              <button id="leave-board" class="quiet" type="button" hidden>Take me off the leaderboard</button>
+              <div id="boards">
                 <div id="board-arcade"><h3>Arcade</h3><ol></ol><p></p></div>
                 <div id="board-survival"><h3>Survival</h3><ol></ol><p></p></div>
               </div>
@@ -103,7 +107,7 @@
             <div>
               <h2>Statistics</h2>
               <p>You have agreed that we count how this game is played. <a href="https://github.com/ManuelB/body-move-ninja#privacy" target="_blank" rel="noreferrer">Details</a></p>
-              <p>If you turn this off, the ID in this browser is deleted and the game closes.</p>
+              <p>If you turn this off, you are taken off the leaderboard, your key pair in this browser is deleted and the game closes.</p>
               <button id="stats-no" class="quiet" type="button">Turn off statistics</button>
             </div>
           </section>

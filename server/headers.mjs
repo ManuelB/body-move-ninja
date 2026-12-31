@@ -1,5 +1,6 @@
-/** Public Nostr relays for the opt-in statistics and the leaderboard, the defaults of the SDK in src/vendor/crypto-manager */
-const RELAYS = 'wss://nos.lol wss://relay.primal.net wss://nostr.mom wss://offchain.pub';
+/** Public Nostr relays for the statistics and the leaderboard: the four defaults of the SDK in src/vendor/crypto-manager, and three spare ones */
+const RELAYS =
+  'wss://nos.lol wss://relay.primal.net wss://nostr.mom wss://offchain.pub wss://relay.snort.social wss://nostr.bitcoiner.social wss://purplerelay.com';
 
 /**
  * Everything the game needs is served from its own origin, except for the relays. Restricting

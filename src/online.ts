@@ -1,11 +1,11 @@
 import type { RoundResult } from './game/Game';
 import type { Mode } from './game/phases';
-import type { Leaderboard, Tracker, View } from './vendor/crypto-manager/sdk.mjs';
+import type { Leaderboard, Row, Tracker, View } from './vendor/crypto-manager/sdk.mjs';
 
 /**
- * Statistics and the public leaderboard. Both travel through public Nostr relays, see
- * docs/adr/0006-statistics-and-leaderboard.md. The website only opens the game after a grown-up has agreed to the
- * statistics. Before that, the SDK is not even loaded.
+ * Statistics and the public leaderboard. Both travel through public Nostr relays, signed with a key pair that the SDK
+ * makes for each player in the browser, see docs/adr/0006-statistics-and-leaderboard.md. The website only opens the
+ * game after a grown-up has agreed. Before that, the SDK is not even loaded.
  */
 const HOST = 'manuelb.github.io';
 const OWNER = {
@@ -21,10 +21,11 @@ const MODES: Mode[] = ['arcade', 'survival'];
 const SHOWN = 10;
 const STATS_KEY = 'body-move-ninja:stats';
 /** Counts up whenever the question names more data than before. A yes to an older question does not hold any more. */
-const YES = 'yes-2';
+const YES = 'yes-3';
 /** Events that happen while the SDK is loading */
 const MAX_EARLY = 30;
-const NAME_KEY = 'body-move-ninja:pseudonym';
+/** Where the pseudonym was before the SDK kept it */
+const OLD_NAME_KEY = 'body-move-ninja:pseudonym';
 
 type Details = Record<string, string | number | boolean>;
 
@@ -33,8 +34,9 @@ const loadSdk = () => import('./vendor/crypto-manager/sdk.mjs');
 
 export class Online {
   private tracker: Tracker | null = null;
-  private leaderboard: Promise<Leaderboard> | null = null;
-  private readonly views: Partial<Record<Mode, View>> = {};
+  private leaderboard: Leaderboard | null = null;
+  private stopWatching: (() => void) | null = null;
+  private view: View = { state: 'loading', rows: [] };
   private finished: Mode | null = null;
   private agreed = false;
   private early: [name: string, details: Details][] = [];
@@ -45,26 +47,17 @@ export class Online {
 
   constructor() {
     $('online').hidden = false;
-    $<HTMLInputElement>('pseudonym').value = read(NAME_KEY) ?? '';
-    $('pseudonym').addEventListener('change', () => write(NAME_KEY, this.pseudonym));
-    $('show-board').addEventListener('click', () => {
-      $('show-board').hidden = true;
-      $('boards').hidden = false;
-      this.renderBoards();
-      this.track('leaderboard_open');
-      void this.open();
+    $('name-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      this.rename($<HTMLInputElement>('pseudonym').value);
     });
-    $('remove-entries').addEventListener('click', async () => {
-      (await this.open())?.removeAll();
-      $('remove-entries').hidden = true;
-      this.track('leaderboard_remove');
-    });
+    $('leave-board').addEventListener('click', () => this.toggleLeaderboard());
     $('stats-yes').addEventListener('click', () => {
-      this.answer(true);
+      this.answer(true, true);
       $('enable-camera').focus();
     });
-    $('stats-no').addEventListener('click', () => this.answer(false));
-    if (read(STATS_KEY) === YES) this.answer(true);
+    $('stats-no').addEventListener('click', () => this.answer(false, true));
+    if (read(STATS_KEY) === YES) this.answer(true, false);
     else this.updateGate();
   }
 
@@ -85,11 +78,10 @@ export class Online {
     else if (this.early.length < MAX_EARLY) this.early.push([name, details]);
   }
 
-  /** The sword and the menu come into play. From here on, the place is kept up to date. */
+  /** The sword and the menu come into play. */
   enter(details: Details): void {
     this.track('enter', details);
     this.show('lobby');
-    if (this.pseudonym) void this.open();
   }
 
   roundStarted(details: Details): void {
@@ -103,17 +95,10 @@ export class Online {
     this.track('round_finish', { mode, points, seconds: Math.round(seconds), ...stats, ...details });
     this.show('results');
     this.tracker?.score({ board: mode, points, seconds: Math.round(seconds) });
-    if (!this.pseudonym) return;
     this.finished = mode;
-    void this.open().then((leaderboard) => {
-      const better = leaderboard?.submit({ name: this.pseudonym, board: mode, points, seconds }) ?? false;
-      this.track('leaderboard_submit', { mode, better });
-      this.renderPlace();
-    });
-  }
-
-  private get pseudonym(): string {
-    return $<HTMLInputElement>('pseudonym').value.trim();
+    const better = this.leaderboard?.submit({ board: mode, points, seconds }) ?? false;
+    this.track('leaderboard_submit', { mode, better });
+    this.renderPlace();
   }
 
   private show(screen: string): void {
@@ -121,54 +106,98 @@ export class Online {
     this.track('screen', { name: screen });
   }
 
-  private answer(yes: boolean): void {
+  /** `fresh`: somebody has just answered, so this is not the answer from the last visit. */
+  private answer(yes: boolean, fresh: boolean): void {
     const agreed = this.agreed;
     this.agreed = yes;
     write(STATS_KEY, yes ? YES : 'no');
     this.updateGate();
-    if (!yes) {
-      this.early = [];
-      this.tracker?.consent(false);
-      return;
-    }
-    if (!agreed) this.early.push(['screen', { name: this.screen }]);
+    if (!yes) this.early = [];
+    else if (!agreed) this.early.push(['screen', { name: this.screen }]);
     loadSdk()
-      .then(({ createTracker }) => {
+      .then(({ createTracker, createLeaderboard }) => {
         this.tracker ??= createTracker(OWNER);
+        this.leaderboard ??= createLeaderboard({ ...OWNER, boards: BOARDS });
         // The answer may have changed while loading.
-        this.tracker.consent(this.agreed);
+        if (!this.agreed) return this.close(this.tracker, this.leaderboard);
+        this.tracker.consent(true);
         for (const [name, details] of this.early.splice(0)) this.tracker.track(name, details);
+        if (fresh) this.leaderboard.join();
+        this.open(this.leaderboard);
       })
-      .catch((error: Error) => console.warn(error));
+      .catch((error: Error) => {
+        console.warn(error);
+        this.view = { state: 'offline', rows: [] };
+        this.render();
+      });
   }
 
-  private open(): Promise<Leaderboard | null> {
-    this.leaderboard ??= loadSdk().then(({ createLeaderboard }) => {
-      const leaderboard = createLeaderboard({ ...OWNER, boards: BOARDS });
-      for (const mode of MODES) {
-        leaderboard.watch({ board: mode }, (view) => {
-          this.views[mode] = view;
-          $('remove-entries').hidden = !leaderboard.hasEntries();
-          this.renderBoards();
-          this.renderPlace();
-        });
-      }
-      return leaderboard;
+  /** Shows the leaderboards and keeps them up to date. */
+  private open(leaderboard: Leaderboard): void {
+    const oldName = read(OLD_NAME_KEY);
+    if (oldName !== null) {
+      leaderboard.rename(oldName);
+      remove(OLD_NAME_KEY);
+    }
+    this.stopWatching ??= leaderboard.watch({}, (view) => {
+      this.view = view;
+      this.render();
     });
-    return this.leaderboard.catch((error: Error) => {
-      console.warn(error);
-      this.leaderboard = null;
-      return null;
-    });
+    this.render();
+  }
+
+  /** Takes everything back. The entries go first, because the key pair they are signed with is deleted afterwards. */
+  private close(tracker: Tracker, leaderboard: Leaderboard): void {
+    this.stopWatching?.();
+    this.stopWatching = null;
+    this.view = { state: 'loading', rows: [] };
+    leaderboard.removeAll();
+    tracker.consent(false);
+  }
+
+  private rename(name: string): void {
+    if (!this.leaderboard) return;
+    this.leaderboard.rename(name);
+    this.track('leaderboard_name', { chosen: name.trim() !== '' });
+    this.render();
+  }
+
+  private toggleLeaderboard(): void {
+    if (!this.leaderboard) return;
+    const join = !this.leaderboard.joined();
+    if (join) this.leaderboard.join();
+    else this.leaderboard.removeAll();
+    this.track('leaderboard_join', { joined: join });
+    this.render();
+  }
+
+  private render(): void {
+    this.renderPlayer();
+    this.renderBoards();
+    this.renderPlace();
+  }
+
+  private renderPlayer(): void {
+    const { leaderboard } = this;
+    const joined = leaderboard?.joined() ?? false;
+    $('player').textContent = !leaderboard
+      ? ''
+      : joined
+        ? `You are ${leaderboard.nameOf()}. Your best round of the month gets here by itself.`
+        : 'You are not on the leaderboard.';
+    $('name-form').hidden = !joined;
+    $('leave-board').hidden = !leaderboard;
+    $('leave-board').textContent = joined ? 'Take me off the leaderboard' : 'Put me on the leaderboard';
   }
 
   private renderBoards(): void {
     for (const mode of MODES) {
-      const { state, rows } = this.views[mode] ?? { state: 'loading', rows: [] };
+      const rows = this.rowsOf(mode);
       const board = $(`board-${mode}`);
       board.querySelector('ol')!.replaceChildren(
-        ...rows.slice(0, SHOWN).map(({ name, points, own }) => {
+        ...rows.filter(({ place, own }) => place <= SHOWN || own).map(({ place, name, points, own }) => {
           const item = document.createElement('li');
+          item.value = place;
           item.className = own ? 'own' : '';
           const strong = document.createElement('strong');
           strong.textContent = String(points);
@@ -177,15 +206,19 @@ export class Online {
         }),
       );
       board.querySelector('p')!.textContent =
-        rows.length > 0 ? '' : { loading: 'Loading', ready: 'Nobody yet this month', offline: 'Cannot be reached right now' }[state];
+        rows.length > 0 ? '' : { loading: 'Loading', ready: 'Nobody yet this month', offline: 'Cannot be reached right now' }[this.view.state];
     }
+  }
+
+  private rowsOf(mode: Mode): Row[] {
+    return this.view.rows.filter(({ board }) => board === mode);
   }
 
   private renderPlace(): void {
     if (!this.finished) return;
-    const rows = this.views[this.finished]?.rows ?? [];
-    const own = rows.find((row) => row.own && row.name === this.pseudonym);
-    $('result-place').textContent = own ? `Place ${own.place} of ${rows.length} on this month's public leaderboard` : '';
+    const rows = this.rowsOf(this.finished);
+    const own = rows.find((row) => row.own);
+    $('result-place').textContent = own ? `${own.name}: place ${own.place} of ${rows.length} on this month's public leaderboard` : '';
   }
 }
 
@@ -202,5 +235,13 @@ function write(key: string, value: string): void {
     localStorage.setItem(key, value);
   } catch {
     // The answer then only holds for this visit.
+  }
+}
+
+function remove(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Then there is nothing to remove.
   }
 }
